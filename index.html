@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NHSC Site Viewer</title>
+    <script src='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js'></script>
+    <link href='https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css' rel='stylesheet' />
+    
+    <!-- Firebase SDK (CDN) -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-analytics-compat.js"></script>
+    <script>
+        // Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyB58kREtqPFGN0gI_e5KFZMmek5MXdHrCI",
+            authDomain: "nhsc-site-viewer.firebaseapp.com",
+            projectId: "nhsc-site-viewer",
+            storageBucket: "nhsc-site-viewer.firebasestorage.app",
+            messagingSenderId: "977548059575",
+            appId: "1:977548059575:web:f97469e762868e7821fe32",
+            measurementId: "G-NP210QJ8LF"
+        };
+        
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const analytics = firebase.analytics();
+        
+        // Make analytics available globally
+        window.firebaseAnalytics = analytics;
+    </script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+        }
+        #map {
+            width: 100vw;
+            height: 100vh;
+        }
+        .mapboxgl-popup-content {
+            max-width: 300px;
+        }
+        .popup-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #333;
+        }
+        .popup-info {
+            margin: 4px 0;
+            font-size: 14px;
+        }
+        .popup-label {
+            font-weight: bold;
+            color: #666;
+        }
+        .controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            z-index: 1000;
+            min-width: 250px;
+        }
+        .control-group {
+            margin-bottom: 15px;
+        }
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .slider {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+        }
+        .slider-value {
+            min-width: 40px;
+            text-align: right;
+            font-weight: bold;
+        }
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .toggle-switch {
+            position: relative;
+            width: 50px;
+            height: 24px;
+            background: #ccc;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .toggle-switch.active {
+            background: #4CAF50;
+        }
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: white;
+            top: 2px;
+            left: 2px;
+            transition: left 0.3s;
+        }
+        .toggle-switch.active::after {
+            left: 28px;
+        }
+        .button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+        }
+        .button:hover {
+            background: #45a049;
+        }
+        .state-selection {
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+            background: #f9f9f9;
+        }
+        .state-checkbox {
+            display: flex;
+            align-items: center;
+            margin: 5px 0;
+        }
+        .state-checkbox input {
+            margin-right: 8px;
+        }
+        .state-checkbox label {
+            font-weight: normal;
+            font-size: 13px;
+            cursor: pointer;
+            flex: 1;
+        }
+        .state-actions {
+            display: flex;
+            gap: 5px;
+            margin-top: 10px;
+        }
+        .state-actions button {
+            flex: 1;
+            padding: 5px;
+            font-size: 12px;
+        }
+        .loading-indicator {
+            display: none;
+            margin-top: 10px;
+        }
+        .loading-indicator.active {
+            display: block;
+        }
+        .loading-text {
+            color: #4CAF50;
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        .progress-bar-container {
+            width: 100%;
+            height: 20px;
+            background-color: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #45a049);
+            width: 0%;
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .progress-text {
+            margin-top: 5px;
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <div class="controls">
+        <!-- Dataset toggle commented out - always using HPSA Dashboard -->
+        <!--
+        <div class="control-group">
+            <label>Dataset:</label>
+            <div class="toggle-container">
+                <span>Data Explorer</span>
+                <div class="toggle-switch" id="datasetToggle"></div>
+                <span>HPSA Dashboard</span>
+            </div>
+        </div>
+        -->
+        <div class="control-group" id="hpsaScoreControl">
+            <label>Primary Care HPSA Score Range: <span class="slider-value" id="scoreMinValue">21</span> - <span class="slider-value" id="scoreMaxValue">25</span></label>
+            <div class="slider-container">
+                <label style="font-size: 12px; color: #666;">Min: <span id="minLabel">21</span></label>
+                <input type="range" min="21" max="25" value="21" class="slider" id="hpsaScoreMinSlider">
+            </div>
+            <div class="slider-container" style="margin-top: 10px;">
+                <label style="font-size: 12px; color: #666;">Max: <span id="maxLabel">25</span></label>
+                <input type="range" min="21" max="25" value="25" class="slider" id="hpsaScoreMaxSlider">
+            </div>
+        </div>
+        <div class="control-group">
+            <label>Filter Options:</label>
+            <div class="toggle-container" style="margin-bottom: 10px;">
+                <span>All Clinics</span>
+                <div class="toggle-switch" id="christianFilterToggle"></div>
+                <span>Christian Faith-Based Only</span>
+            </div>
+            <div class="toggle-container" style="margin-bottom: 10px;">
+                <span>Include Correctional</span>
+                <div class="toggle-switch" id="correctionalFilterToggle"></div>
+                <span>Exclude Correctional</span>
+            </div>
+            <div class="toggle-container" style="margin-bottom: 10px;">
+                <span>Include Indian Reservations</span>
+                <div class="toggle-switch" id="indianReservationFilterToggle"></div>
+                <span>Exclude Indian Reservations</span>
+            </div>
+        </div>
+        <div class="control-group">
+            <label>States:</label>
+            <div class="state-selection" id="stateSelection"></div>
+            <div class="state-actions">
+                <button class="button" style="background: #2196F3;" id="selectAllStates">All</button>
+                <button class="button" style="background: #f44336;" id="deselectAllStates">None</button>
+            </div>
+        </div>
+        <div class="control-group" id="lastUpdatedInfo" style="display: none; font-size: 12px; color: #666; margin-top: 10px;">
+            <label>Data last updated: <span id="lastUpdatedDate">-</span></label>
+        </div>
+        <div class="loading-indicator" id="loadingIndicator">
+            <div class="loading-text" id="loadingText">Loading and geocoding data...</div>
+            <div class="progress-bar-container">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="progress-text" id="progressText">0% (0 / 0 records)</div>
+        </div>
+    </div>
+
+    <!-- Main application JavaScript -->
+    <script src="app.js"></script>
+</body>
+</html>
