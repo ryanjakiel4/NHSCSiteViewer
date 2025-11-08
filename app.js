@@ -2007,6 +2007,22 @@
         // Ensure HPSA Score Control is visible (always using HPSA Dashboard)
         document.getElementById('hpsaScoreControl').style.display = 'block';
         
+        // Controls toggle button
+        const controlsToggle = document.getElementById('controlsToggle');
+        const controls = document.getElementById('controls');
+        if (controlsToggle && controls) {
+            controlsToggle.addEventListener('click', () => {
+                const isHidden = controls.classList.contains('hidden');
+                if (isHidden) {
+                    controls.classList.remove('hidden');
+                    controlsToggle.textContent = '☰ Filters';
+                } else {
+                    controls.classList.add('hidden');
+                    controlsToggle.textContent = '☰ Show Filters';
+                }
+            });
+        }
+        
         // Initialize state checkboxes immediately (script is at end of body, so DOM is ready)
         // Use a small delay to ensure all elements are fully rendered
         setTimeout(() => {
