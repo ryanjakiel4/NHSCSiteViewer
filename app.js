@@ -1,4 +1,4 @@
-        // Helper function for Firebase Analytics tracking
+
         function trackEvent(eventName, eventParams = {}) {
             if (window.firebaseAnalytics) {
                 try {
@@ -8,46 +8,33 @@
                 }
             }
         }
-        
-        // Set your Mapbox access token
+
         mapboxgl.accessToken = 'pk.eyJ1Ijoicmpha2llbCIsImEiOiJjbWhxczZ6dXgwenExMmlweGloOTl4ZTNpIn0.QbIqabo219TmdaQmtGps1A';
 
-        // Initialize the map
         const map = new mapboxgl.Map({
             container: 'map',
             style: 'mapbox://styles/mapbox/streets-v12',
-            center: [-85, 35], // Center on the southeastern US
+            center: [-85, 35],
             zoom: 5
         });
-        
-        // Add error handling for map
+
         map.on('error', (e) => {
             console.error('Map error:', e);
         });
-        
-        map.on('style.load', () => {
-            console.log('Map style loaded');
-        });
-        
-        // Add state boundary layers when map loads
+
         map.on('load', () => {
-            console.log('Map loaded, adding state boundaries...');
-            // Add state boundaries source (using US states GeoJSON)
+
             map.addSource('states', {
                 type: 'geojson',
                 data: 'https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json'
             });
             
-            // Wait for the source to load (use 'once' so it only fires once)
             map.once('data', (e) => {
                 if (e.sourceId === 'states' && e.isSourceLoaded) {
-                    console.log('States source loaded');
-                    // Update state boundaries after source loads
                     updateStateBoundaries();
                 }
             });
             
-            // Add state boundaries layer (unselected - gray, more visible)
             map.addLayer({
                 id: 'state-boundaries',
                 type: 'line',
@@ -59,9 +46,7 @@
                 },
                 filter: ['in', 'name', '']
             });
-            
-            // Add state fill layer (shows all states, with different colors for selected vs unselected)
-            // Note: This layer is added AFTER the map loads, so it won't cover the base map
+
             map.addLayer({
                 id: 'state-fill',
                 type: 'fill',
@@ -69,20 +54,19 @@
                 paint: {
                     'fill-color': [
                         'case',
-                        ['in', ['get', 'name'], ['literal', []]], // Will be updated dynamically
-                        '#4CAF50', // Green for selected
-                        '#E0E0E0'  // Light gray for unselected
+                        ['in', ['get', 'name'], ['literal', []]], 
+                        '#4CAF50', 
+                        '#E0E0E0'  
                     ],
                     'fill-opacity': [
                         'case',
-                        ['in', ['get', 'name'], ['literal', []]], // Will be updated dynamically
-                        0.15, // Selected
-                        0.05  // Unselected (very light)
+                        ['in', ['get', 'name'], ['literal', []]], 
+                        0.15, 
+                        0.05  
                     ]
                 }
-            }, 'waterway-label'); // Insert before labels so states don't cover labels
-            
-            // Add hover layer for interactive highlighting (placed after fill layer so it's on top)
+            }, 'waterway-label'); 
+
             map.addLayer({
                 id: 'state-hover',
                 type: 'fill',
@@ -90,16 +74,15 @@
                 paint: {
                     'fill-color': [
                         'case',
-                        ['in', ['get', 'name'], ['literal', []]], // Check if selected
-                        '#FF9800', // Orange for selected states on hover
-                        '#2196F3'  // Blue for unselected states on hover
+                        ['in', ['get', 'name'], ['literal', []]], 
+                        '#FF9800', 
+                        '#2196F3'  
                     ],
                     'fill-opacity': 0.4
                 },
                 filter: ['==', 'name', '']
             });
-            
-            // Helper function to get selected state names
+
             function getSelectedStateNames() {
                 const stateNameMap = {};
                 allStates.forEach(state => {
@@ -107,59 +90,54 @@
                 });
                 return Array.from(selectedStates).map(abbr => stateNameMap[abbr]).filter(Boolean);
             }
-            
-            // Helper function to handle state hover
+
             function handleStateHover(stateName) {
                 if (stateName !== hoveredStateName) {
                     hoveredStateName = stateName;
                     const selectedNames = getSelectedStateNames();
                     map.setFilter('state-hover', ['==', 'name', stateName]);
-                    // Update hover color based on selection
+
                     map.setPaintProperty('state-hover', 'fill-color', [
                         'case',
                         ['in', ['get', 'name'], ['literal', selectedNames]],
-                        '#FF9800', // Orange for selected
-                        '#2196F3'  // Blue for unselected
+                        '#FF9800', 
+                        '#2196F3'  
                     ]);
                     map.getCanvas().style.cursor = 'pointer';
                 }
             }
-            
-            // Helper function to handle state click
+
             function handleStateClick(stateName) {
                 const stateObj = allStates.find(s => s.name === stateName);
                 if (stateObj) {
                     const stateAbbr = stateObj.abbr;
-                    // Toggle selection
+
                     if (selectedStates.has(stateAbbr)) {
                         selectedStates.delete(stateAbbr);
                     } else {
                         selectedStates.add(stateAbbr);
                     }
-                    // Update checkboxes
+
                     initializeStateCheckboxes();
-                    // Update map display
+
                     updateMapDisplay();
                 }
             }
-            
-            // When the mouse moves over the state-fill layer, update the hover state
+
             map.on('mousemove', 'state-fill', (e) => {
                 if (e.features.length > 0) {
                     handleStateHover(e.features[0].properties.name);
                 }
             });
-            
-            // When the mouse leaves the state-fill layer, remove the hover state
+
             map.on('mouseleave', 'state-fill', () => {
                 hoveredStateName = null;
                 map.setFilter('state-hover', ['==', 'name', '']);
                 map.getCanvas().style.cursor = '';
             });
-            
-            // When clicking on a state, toggle its selection
+
             map.on('click', 'state-fill', (e) => {
-                // Check if click is on a marker, popup, or other interactive element
+
                 const target = e.originalEvent.target;
                 if (target && (
                     target.closest('.mapboxgl-marker') || 
@@ -167,15 +145,14 @@
                     target.closest('.mapboxgl-popup') ||
                     target.closest('.mapboxgl-popup-content')
                 )) {
-                    return; // Don't handle state click if clicking on a marker or popup
+                    return; 
                 }
                 
                 if (e.features.length > 0) {
                     handleStateClick(e.features[0].properties.name);
                 }
             });
-            
-            // Also handle hover and click on state-boundaries layer
+
             map.on('mousemove', 'state-boundaries', (e) => {
                 if (e.features.length > 0) {
                     handleStateHover(e.features[0].properties.name);
@@ -189,7 +166,7 @@
             });
             
             map.on('click', 'state-boundaries', (e) => {
-                // Check if click is on a marker, popup, or other interactive element
+
                 const target = e.originalEvent.target;
                 if (target && (
                     target.closest('.mapboxgl-marker') || 
@@ -197,7 +174,7 @@
                     target.closest('.mapboxgl-popup') ||
                     target.closest('.mapboxgl-popup-content')
                 )) {
-                    return; // Don't handle state click if clicking on a marker or popup
+                    return; 
                 }
                 
                 if (e.features.length > 0) {
@@ -206,23 +183,21 @@
             });
         });
 
-        // CSV data will be loaded here
         let csvData = [];
         let currentMarkers = [];
-        let useHPSADataset = true; // Always use HPSA Dashboard
+        let useHPSADataset = true; 
         let hpsaScoreMin = 21;
         let hpsaScoreMax = 25;
         let preloadedData = null;
-        let preloadedMarkers = {}; // Store markers by state
-        let selectedStates = new Set(); // Will be initialized with all states after allStates is defined
-        let geocodingCache = new Map(); // Cache for geocoding results
-        let newGeocodingResults = []; // Store new geocoding results to save
-        let filterChristianOnly = false; // Toggle for Christian faith-based clinics
-        let filterOutCorrectional = false; // Toggle to filter out correctional facilities
-        let filterOutIndianReservations = false; // Toggle to filter out Indian reservations
-        let hoveredStateName = null; // Track currently hovered state
-        
-        // All available states (all 50 states)
+        let preloadedMarkers = {}; 
+        let selectedStates = new Set(); 
+        let geocodingCache = new Map(); 
+        let newGeocodingResults = []; 
+        let filterChristianOnly = false; 
+        let filterOutCorrectional = false; 
+        let filterOutIndianReservations = false; 
+        let hoveredStateName = null; 
+
         const allStates = [
             { abbr: 'AL', name: 'Alabama' },
             { abbr: 'AK', name: 'Alaska' },
@@ -275,11 +250,9 @@
             { abbr: 'WI', name: 'Wisconsin' },
             { abbr: 'WY', name: 'Wyoming' }
         ];
-        
-        // Initialize selectedStates with all states by default
+
         selectedStates = new Set(allStates.map(s => s.abbr));
-        
-        // State name to abbreviation mapping
+
         const stateNameToAbbr = {
             'Alabama': 'AL', 'Alaska': 'AK', 'Arizona': 'AZ', 'Arkansas': 'AR', 'California': 'CA',
             'Colorado': 'CO', 'Connecticut': 'CT', 'Delaware': 'DE', 'Florida': 'FL', 'Georgia': 'GA',
@@ -292,15 +265,13 @@
             'South Dakota': 'SD', 'Tennessee': 'TN', 'Texas': 'TX', 'Utah': 'UT', 'Vermont': 'VT',
             'Virginia': 'VA', 'Washington': 'WA', 'West Virginia': 'WV', 'Wisconsin': 'WI', 'Wyoming': 'WY'
         };
-        
-        // Function to create a cache key from address fields
+
         function createCacheKey(row) {
             const address = (row['HPSA Facility Address'] || '').trim();
             const cityState = (row['HPSA Facility City and State'] || '').trim();
             const zipCode = (row['HPSA Facility ZIP Code'] || '').trim();
             const countyState = (row['Proper County Name and State Abbreviation'] || '').trim();
-            
-            // Create a unique key based on available fields
+
             if (address && cityState) {
                 return `${address}|${cityState}`.toLowerCase();
             } else if (cityState) {
@@ -312,8 +283,7 @@
             }
             return null;
         }
-        
-        // Function to parse CSV line (simple version for cache)
+
         function parseCSVLine(line) {
             const values = [];
             let currentValue = '';
@@ -334,20 +304,17 @@
             values.push(currentValue.trim());
             return values;
         }
-        
-        // Function to load geocoding cache from CSV
+
         async function loadGeocodingCache() {
             try {
                 const response = await fetch('HPSA_DASHBOARD_GEOCODING.csv');
                 if (!response.ok) {
-                    console.log('No geocoding cache found, starting fresh');
                     return;
                 }
                 
                 const csvText = await response.text();
                 const lines = csvText.split('\n');
-                
-                // Skip header
+
                 for (let i = 1; i < lines.length; i++) {
                     if (lines[i].trim() === '') continue;
                     
@@ -363,37 +330,29 @@
                     }
                 }
                 
-                console.log(`Loaded ${geocodingCache.size} geocoding results from cache`);
             } catch (error) {
-                console.log('Could not load geocoding cache:', error);
             }
         }
-        
-        // Function to escape CSV field
+
         function escapeCSVField(field) {
             if (field.includes(',') || field.includes('"') || field.includes('\n')) {
                 return `"${field.replace(/"/g, '""')}"`;
             }
             return field;
         }
-        
-        // Function to save geocoding cache to CSV on server
+
         async function saveGeocodingCache() {
             if (newGeocodingResults.length === 0) {
-                console.log('No new geocoding results to save');
                 return;
             }
-            
-            // Create CSV content
+
             let csvContent = 'Cache Key,Longitude,Latitude\n';
-            
-            // Add all cache entries (sorted by key for consistency)
+
             const sortedEntries = Array.from(geocodingCache.entries()).sort((a, b) => a[0].localeCompare(b[0]));
             sortedEntries.forEach(([key, coords]) => {
                 csvContent += `${escapeCSVField(key)},${coords[0]},${coords[1]}\n`;
             });
-            
-            // Send to server via POST request
+
             try {
                 const response = await fetch('/save-geocoding-cache', {
                     method: 'POST',
@@ -405,7 +364,6 @@
                 
                 if (response.ok) {
                     const result = await response.json();
-                    console.log(`Saved ${geocodingCache.size} geocoding results to cache on server (${newGeocodingResults.length} new)`);
                     newGeocodingResults = [];
                 } else {
                     const error = await response.json();
@@ -413,7 +371,7 @@
                 }
             } catch (error) {
                 console.error('Error saving geocoding cache to server:', error);
-                // Fallback: trigger download if server save fails
+
                 const blob = new Blob([csvContent], { type: 'text/csv' });
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
@@ -423,15 +381,12 @@
                 a.click();
                 document.body.removeChild(a);
                 window.URL.revokeObjectURL(url);
-                console.log('Fell back to downloading cache file');
             }
         }
-        
-        // Geocoding function using Mapbox Geocoding API with cache and county fallback
+
         async function geocodeLocation(row) {
             const cacheKey = createCacheKey(row);
-            
-            // Check cache first
+
             if (cacheKey && geocodingCache.has(cacheKey)) {
                 return geocodingCache.get(cacheKey);
             }
@@ -440,8 +395,7 @@
             const cityState = row['HPSA Facility City and State'] || '';
             const zipCode = row['HPSA Facility ZIP Code'] || '';
             const countyState = row['Proper County Name and State Abbreviation'] || '';
-            
-            // Try geocoding in order: address -> city/state -> zip -> county/state
+
             let query = '';
             if (address && address.trim() !== '' && cityState && cityState.trim() !== '') {
                 query = `${address}, ${cityState}`.trim();
@@ -452,8 +406,7 @@
             } else if (countyState && countyState.trim() !== '') {
                 query = countyState.trim();
             }
-            
-            // Try geocoding if we have a query
+
             if (query) {
                 try {
                     const response = await fetch(
@@ -464,8 +417,7 @@
                     if (data.features && data.features.length > 0) {
                         const [lng, lat] = data.features[0].center;
                         const coords = [lng, lat];
-                        
-                        // Store in cache
+
                         if (cacheKey) {
                             geocodingCache.set(cacheKey, coords);
                             newGeocodingResults.push({ key: cacheKey, coords: coords });
@@ -477,46 +429,38 @@
                     console.error('Geocoding error:', error);
                 }
             }
-            
-            // Fallback to county coordinates if geocoding fails
+
             if (countyState) {
-                // Extract county and state from "County Name, ST" format
-                // Handle cases like "St. Lawrence County, NY" or "Bell County, KY"
+
                 const parts = countyState.split(',').map(p => p.trim());
                 if (parts.length >= 2) {
                     let county = parts[0];
                     let state = parts[1];
-                    
-                    // Remove "County" suffix if present (will be added by normalizeCountyName)
+
                     county = county.replace(/\s+County\s*$/i, '').trim();
-                    
-                    // Convert state name to abbreviation if needed
+
                     if (stateNameToAbbr[state]) {
                         state = stateNameToAbbr[state];
                     }
                     
                     const countyCoords = getCountyCoordinates(county, state);
                     if (countyCoords) {
-                        console.log(`Using county fallback for ${countyState}`);
                         return countyCoords;
                     }
                 }
             }
-            
-            // Try to get county from County and State fields if available
+
             let state = row.State || '';
             if (state) {
-                // Convert state name to abbreviation if needed
+
                 if (stateNameToAbbr[state]) {
                     state = stateNameToAbbr[state];
                 }
-                
-                // Try to find county in the County field
+
                 const county = row.County || '';
                 if (county) {
                     const countyCoords = getCountyCoordinates(county, state);
                     if (countyCoords) {
-                        console.log(`Using county fallback for ${county}, ${state}`);
                         return countyCoords;
                     }
                 }
@@ -525,15 +469,13 @@
             return null;
         }
 
-        // Function to parse CSV data
         function parseCSV(csvText) {
             const lines = csvText.split('\n');
             if (lines.length === 0) {
                 console.error('CSV is empty');
                 return [];
             }
-            
-            // Parse header line (handling quoted fields)
+
             const headerValues = [];
             let currentHeader = '';
             let inQuotes = false;
@@ -550,8 +492,6 @@
             }
             headerValues.push(currentHeader.trim());
             const headers = headerValues.map(h => h.trim());
-            
-            console.log(`Parsing CSV with ${headers.length} columns:`, headers.slice(0, 5).join(', '), '...');
             
             const data = [];
 
@@ -585,44 +525,35 @@
                 }
             }
             
-            console.log(`Parsed ${data.length} records from CSV`);
-            if (data.length > 0) {
-                console.log('First record sample:', Object.keys(data[0]).slice(0, 5));
-            }
-            
             return data;
         }
 
-        // Function to normalize county name for lookup
         function normalizeCountyName(county) {
             if (!county) return '';
-            // Remove "County" suffix if present, then add it back for consistency
+
             let normalized = county.trim();
             if (normalized.toLowerCase().endsWith(' county')) {
                 normalized = normalized.substring(0, normalized.length - 7).trim();
             }
-            // Capitalize first letter of each word
+
             normalized = normalized.split(' ').map(word => {
                 if (word.length === 0) return word;
                 return word[0].toUpperCase() + word.slice(1).toLowerCase();
             }).join(' ');
-            // Add "County" suffix if not present
+
             if (!normalized.toLowerCase().endsWith(' county')) {
                 normalized = normalized + ' County';
             }
             return normalized;
         }
-        
-        // Function to get county coordinates (simplified - using approximate center points)
+
         function getCountyCoordinates(county, state) {
             if (!county || !state) return null;
-            
-            // Normalize county name
+
             const normalizedCounty = normalizeCountyName(county);
-            
-            // This is a simplified mapping - in a real app you'd use a proper geocoding service
+
             const countyCoords = {
-                // Virginia counties
+
                 'Alexandria City, VA': [-77.0469, 38.8048],
                 'Arlington County, VA': [-77.1003, 38.8816],
                 'Fairfax County, VA': [-77.3003, 38.8462],
@@ -641,8 +572,7 @@
                 'Lee County, VA': [-83.1301, 36.7054],
                 'Pittsylvania County, VA': [-79.3970, 36.8215],
                 'Halifax County, VA': [-78.9286, 36.7668],
-                
-                // Tennessee counties
+
                 'Campbell County, TN': [-84.1497, 36.4015],
                 'Knox County, TN': [-83.9257, 35.9606],
                 'Davidson County, TN': [-86.7816, 36.1627],
@@ -665,8 +595,7 @@
                 'Fayette County, TN': [-89.4065, 35.1970],
                 'Wayne County, TN': [-87.7870, 35.2397],
                 'Macon County, TN': [-86.0078, 36.5319],
-                
-                // Alabama counties
+
                 'Jefferson County, AL': [-86.7795, 33.5207],
                 'Mobile County, AL': [-88.1030, 30.6944],
                 'Madison County, AL': [-86.5689, 34.7304],
@@ -694,8 +623,7 @@
                 'Dallas County, AL': [-87.1064, 32.3258],
                 'Perry County, AL': [-87.2875, 32.6386],
                 'Lamar County, AL': [-88.0964, 33.7792],
-                
-                // Pennsylvania counties
+
                 'Philadelphia County, PA': [-75.1652, 39.9526],
                 'Allegheny County, PA': [-79.9959, 40.4689],
                 'Montgomery County, PA': [-75.3879, 40.2285],
@@ -707,8 +635,7 @@
                 'Dauphin County, PA': [-76.8841, 40.3706],
                 'Washington County, PA': [-80.2462, 40.1900],
                 'Berks County, PA': [-75.9264, 40.4158],
-                
-                // North Carolina counties
+
                 'Mecklenburg County, NC': [-80.8431, 35.2271],
                 'Wake County, NC': [-78.6382, 35.7796],
                 'Guilford County, NC': [-79.7919, 36.0726],
@@ -741,8 +668,7 @@
                 'Washington County, NC': [-76.5953, 35.8381],
                 'Pasquotank County, NC': [-76.2514, 36.2953],
                 'Greene County, NC': [-77.6081, 35.4853],
-                
-                // South Carolina counties
+
                 'Greenville County, SC': [-82.3940, 34.8526],
                 'Richland County, SC': [-80.9167, 34.0297],
                 'Charleston County, SC': [-79.9311, 32.7765],
@@ -763,8 +689,7 @@
                 'Allendale County, SC': [-81.3081, 32.9881],
                 'Barnwell County, SC': [-81.4564, 33.2664],
                 'Dorchester County, SC': [-80.4064, 33.0781],
-                
-                // Georgia counties
+
                 'Fulton County, GA': [-84.3902, 33.7490],
                 'Gwinnett County, GA': [-84.2336, 33.9526],
                 'Cobb County, GA': [-84.5514, 33.9526],
@@ -835,8 +760,7 @@
                 'Berrien County, GA': [-83.2253, 31.2753],
                 'Walton County, GA': [-83.7081, 33.7831],
                 'Effingham County, GA': [-81.3331, 32.3664],
-                
-                // Maryland counties
+
                 'Montgomery County, MD': [-77.2047, 39.1542],
                 'Prince George\'s County, MD': [-76.8476, 38.8329],
                 'Baltimore County, MD': [-76.6122, 39.4015],
@@ -854,8 +778,7 @@
                 'Somerset County, MD': [-75.8331, 38.0831],
                 'Talbot County, MD': [-76.0831, 38.7503],
                 'St. Mary\'s County, MD': [-76.5331, 38.3003],
-                
-                // Kentucky counties
+
                 'Bell County, KY': [-83.6914, 36.7303],
                 'Bracken County, KY': [-84.0914, 38.6914],
                 'Fayette County, KY': [-84.4547, 38.0406],
@@ -872,13 +795,11 @@
                 'Whitley County, KY': [-84.1581, 36.7581],
                 'Warren County, KY': [-86.4331, 36.9914],
                 'McLean County, KY': [-87.2581, 37.5331],
-                
-                // Ohio counties
+
                 'Lucas County, OH': [-83.5414, 41.6914],
                 'Cuyahoga County, OH': [-81.6914, 41.4331],
                 'Hamilton County, OH': [-84.5331, 39.1831],
-                
-                // New York counties
+
                 'St. Lawrence County, NY': [-75.0081, 44.4914],
                 'Yates County, NY': [-77.1081, 42.6414],
                 'Seneca County, NY': [-76.8081, 42.7831],
@@ -891,8 +812,7 @@
                 'Chautauqua County, NY': [-79.3664, 42.2581],
                 'Cattaraugus County, NY': [-78.7164, 42.2414],
                 'Dutchess County, NY': [-73.7414, 41.7414],
-                
-                // West Virginia counties
+
                 'Greenbrier County, WV': [-80.4331, 37.8581],
                 'Tucker County, WV': [-79.5664, 39.1081],
                 'Fayette County, WV': [-81.1081, 38.0331],
@@ -902,19 +822,16 @@
                 'Clay County, WV': [-81.0831, 38.4581],
                 'Preston County, WV': [-79.6914, 39.4664],
                 'McDowell County, WV': [-81.6581, 37.3831],
-                
-                // Fallback coordinates for "Not Determined" counties
+
                 'Not Determined, NC': [-79.0193, 35.7596],
                 'Not Determined, VA': [-78.1694, 37.7693]
             };
 
-            // Try with normalized county name first
             const key = `${normalizedCounty}, ${state}`;
             if (countyCoords[key]) {
                 return countyCoords[key];
             }
-            
-            // Try with original county name as fallback
+
             const originalKey = `${county}, ${state}`;
             if (countyCoords[originalKey]) {
                 return countyCoords[originalKey];
@@ -923,7 +840,6 @@
             return null;
         }
 
-        // Initialize state checkboxes
         function initializeStateCheckboxes() {
             const container = document.getElementById('stateSelection');
             if (!container) {
@@ -932,7 +848,6 @@
             }
             container.innerHTML = '';
             
-            console.log(`Initializing state checkboxes for ${allStates.length} states, ${selectedStates.size} selected`);
             
             allStates.forEach(state => {
                 const checkbox = document.createElement('div');
@@ -942,15 +857,14 @@
                     <label for="state-${state.abbr}">${state.name} (${state.abbr})</label>
                 `;
                 container.appendChild(checkbox);
-                
-                // Add event listener
+
                 checkbox.querySelector('input').addEventListener('change', (e) => {
                     if (e.target.checked) {
                         selectedStates.add(state.abbr);
                     } else {
                         selectedStates.delete(state.abbr);
                     }
-                    // Track state selection change
+
                     trackEvent('state_selection', { 
                         action: e.target.checked ? 'select' : 'deselect',
                         state: state.abbr,
@@ -960,13 +874,11 @@
                 });
             });
         }
-        
-        // Function to check if a clinic name contains Christian-related keywords
+
         function isChristianFaithBased(row) {
             const siteName = (useHPSADataset ? row['HPSA Name'] : row['Site Name']) || '';
             const nameLower = siteName.toLowerCase();
-            
-            // Keywords to search for
+
             const keywords = [
                 'cross', 'ministries', 'ministry', 'jesus', 'jerico', 'jericho', 'christ',
                 'christian', 'catholic', 'baptist', 'methodist', 'presbyterian',
@@ -978,34 +890,28 @@
                 'covenant', 'grace', 'mercy', 'redemption', 'redeem', 'salvation army',
                 'good samaritan', 'samaritan'
             ];
-            
-            // Check if any keyword is found in the name
+
             return keywords.some(keyword => nameLower.includes(keyword));
         }
-        
-        // Function to check if a clinic is a correctional facility
+
         function isCorrectionalFacility(row) {
             const siteName = (useHPSADataset ? row['HPSA Name'] : row['Site Name']) || '';
             const nameLower = siteName.toLowerCase();
-            
-            // Keywords to search for
+
             const keywords = [
                 'correctional', 'corrections', 'prison', 'jail', 'penitentiary',
                 'detention', 'detention center', 'detention facility',
                 'incarceration', 'inmate', 'prisoner', 'warden',
                 'correctional facility', 'correctional center', 'correctional institution'
             ];
-            
-            // Check if any keyword is found in the name
+
             return keywords.some(keyword => nameLower.includes(keyword));
         }
-        
-        // Function to check if a clinic is on an Indian reservation
+
         function isIndianReservation(row) {
             const siteName = (useHPSADataset ? row['HPSA Name'] : row['Site Name']) || '';
             const nameLower = siteName.toLowerCase();
-            
-            // Keywords to search for
+
             const keywords = [
                 'tribal', 'tribe', 'indian', 'native american', 'native',
                 'reservation', 'reserve', 'indian health', 'tribal health',
@@ -1014,28 +920,24 @@
                 'first nations', 'indigenous', 'pueblo', 'navajo', 'cherokee',
                 'sioux', 'apache', 'choctaw', 'chickasaw', 'creek', 'seminole'
             ];
-            
-            // Check if any keyword is found in the name
+
             return keywords.some(keyword => nameLower.includes(keyword));
         }
-        
-        // Function to filter data based on requirements (for pre-loading)
+
         function filterDataForPreload(data) {
             if (useHPSADataset) {
-                // Filter HPSA Dashboard dataset - all states, score between 21 and 25 (inclusive)
+
                 return data.filter(row => {
-                    // Check Discipline
+
                     if (row.Discipline !== 'Primary Care') {
                         return false;
                     }
-                    
-                    // Check HPSA Score (preload range 21-25)
+
                     const score = parseFloat(row['HPSA Score']) || 0;
                     if (score < 21 || score > 25) {
                         return false;
                     }
-                    
-                    // Check state (convert full name to abbreviation if needed)
+
                     let stateAbbr = row.State;
                     if (stateNameToAbbr[stateAbbr]) {
                         stateAbbr = stateNameToAbbr[stateAbbr];
@@ -1044,37 +946,33 @@
                     return allStates.some(s => s.abbr === stateAbbr);
                 });
             } else {
-                // Filter Data Explorer dataset - all states, score 21 or 22
+
                 return data.filter(row => {
-                    // Check if state is in available states
+
                     if (!allStates.some(s => s.abbr === row.State)) {
                         return false;
                     }
-                    
-                    // Check if HPSA Score by Discipline contains Primary Care: 21 or Primary Care: 22
+
                     const hpsaScore = row['HPSA Score by Discipline'] || '';
                     return hpsaScore.includes('Primary Care: 21') || hpsaScore.includes('Primary Care: 22');
                 });
             }
         }
-        
-        // Function to filter data based on requirements (for display)
+
         function filterData(data) {
             if (useHPSADataset) {
-                // Filter HPSA Dashboard dataset
+
                 return data.filter(row => {
-                    // Check Discipline
+
                     if (row.Discipline !== 'Primary Care') {
                         return false;
                     }
-                    
-                    // Check HPSA Score (must be between min and max, inclusive)
+
                     const score = parseFloat(row['HPSA Score']) || 0;
                     if (score < hpsaScoreMin || score > hpsaScoreMax) {
                         return false;
                     }
-                    
-                    // Check state (convert full name to abbreviation if needed)
+
                     let stateAbbr = row.State;
                     if (stateNameToAbbr[stateAbbr]) {
                         stateAbbr = stateNameToAbbr[stateAbbr];
@@ -1083,18 +981,15 @@
                     if (!selectedStates.has(stateAbbr)) {
                         return false;
                     }
-                    
-                    // Check Christian filter if enabled
+
                     if (filterChristianOnly && !isChristianFaithBased(row)) {
                         return false;
                     }
-                    
-                    // Exclude correctional facilities if filter is enabled
+
                     if (filterOutCorrectional && isCorrectionalFacility(row)) {
                         return false;
                     }
-                    
-                    // Exclude Indian reservations if filter is enabled
+
                     if (filterOutIndianReservations && isIndianReservation(row)) {
                         return false;
                     }
@@ -1102,30 +997,26 @@
                     return true;
                 });
             } else {
-                // Filter Data Explorer dataset
+
                 return data.filter(row => {
-                    // Check if state is in selected states
+
                     if (!selectedStates.has(row.State)) {
                         return false;
                     }
-                    
-                    // Check if HPSA Score by Discipline contains Primary Care: 21 or Primary Care: 22
+
                     const hpsaScore = row['HPSA Score by Discipline'] || '';
                     if (!hpsaScore.includes('Primary Care: 21') && !hpsaScore.includes('Primary Care: 22')) {
                         return false;
                     }
-                    
-                    // Check Christian filter if enabled
+
                     if (filterChristianOnly && !isChristianFaithBased(row)) {
                         return false;
                     }
-                    
-                    // Exclude correctional facilities if filter is enabled
+
                     if (filterOutCorrectional && isCorrectionalFacility(row)) {
                         return false;
                     }
-                    
-                    // Exclude Indian reservations if filter is enabled
+
                     if (filterOutIndianReservations && isIndianReservation(row)) {
                         return false;
                     }
@@ -1135,13 +1026,11 @@
             }
         }
 
-        // Function to clear all markers
         function clearMarkers() {
             currentMarkers.forEach(marker => marker.remove());
             currentMarkers = [];
         }
-        
-        // Function to get state abbreviation from row
+
         function getStateAbbr(row) {
             if (useHPSADataset) {
                 let stateAbbr = row.State;
@@ -1153,8 +1042,7 @@
                 return row.State;
             }
         }
-        
-        // Function to update progress bar
+
         function updateProgressBar(current, total, stage = '') {
             const progressBar = document.getElementById('progressBar');
             const progressText = document.getElementById('progressText');
@@ -1168,28 +1056,24 @@
             loadingText.textContent = `Loading and geocoding data...${stageText}`;
             progressText.textContent = `${percentage}% (${current} / ${total} records)`;
         }
-        
-        // Function to pre-load all markers and store by state
+
         async function preloadMarkers(data) {
             preloadedMarkers = {};
             const locationGroups = {};
             
             const totalRecords = data.length;
-            console.log(`Pre-loading ${totalRecords} records...`);
             let processed = 0;
             let geocoded = 0;
             let cacheHits = 0;
             let apiCalls = 0;
-            
-            // Update progress bar at start
+
             updateProgressBar(0, totalRecords, 'Starting...');
-            
-            // Group sites by location
+
             for (const row of data) {
                 let coordinates = null;
                 
                 if (useHPSADataset) {
-                    // Use geocoding for HPSA dataset
+
                     const cacheKey = createCacheKey(row);
                     const wasCached = cacheKey && geocodingCache.has(cacheKey);
                     
@@ -1197,7 +1081,7 @@
                     
                     if (coordinates) {
                         geocoded++;
-                        // Track cache hits vs API calls
+
                         if (wasCached) {
                             cacheHits++;
                         } else {
@@ -1207,7 +1091,7 @@
                     
                     if (!coordinates) {
                         processed++;
-                        // Update progress every 10 records for smoother progress
+
                         if (processed % 10 === 0 || processed === totalRecords) {
                             const cacheInfo = cacheHits > 0 ? ` (${cacheHits} from cache, ${apiCalls} API calls)` : '';
                             updateProgressBar(processed, totalRecords, `Geocoding...${cacheInfo}`);
@@ -1215,11 +1099,11 @@
                         continue;
                     }
                 } else {
-                    // Use county coordinates for Data Explorer dataset
+
                     coordinates = getCountyCoordinates(row.County, row.State);
                     if (!coordinates) {
                         processed++;
-                        // Update progress every 10 records for smoother progress
+
                         if (processed % 10 === 0 || processed === totalRecords) {
                             updateProgressBar(processed, totalRecords, 'Processing...');
                         }
@@ -1243,7 +1127,7 @@
                 }
                 
                 processed++;
-                // Update progress every 10 records for smoother progress
+
                 if (processed % 10 === 0 || processed === totalRecords) {
                     if (useHPSADataset) {
                         const cacheInfo = cacheHits > 0 ? ` (${cacheHits} from cache, ${apiCalls} API calls)` : '';
@@ -1253,16 +1137,10 @@
                     }
                 }
             }
-            
-            if (useHPSADataset) {
-                console.log(`Geocoding complete: ${geocoded} successful (${cacheHits} from cache, ${apiCalls} API calls)`);
-            }
-            
-            // Update progress for marker creation
+
             const totalLocations = Object.keys(locationGroups).length;
             updateProgressBar(totalRecords, totalRecords, `Creating ${totalLocations} markers...`);
-            
-            // Create markers for each location group and store by state
+
             let markersCreated = 0;
             Object.values(locationGroups).forEach((group, index) => {
                 const { coordinates, sites, state } = group;
@@ -1272,7 +1150,7 @@
                 }
                 
                 if (sites.length === 1) {
-                    // Single site - create normal marker
+
                     const site = sites[0];
                     const popupContent = createPopupContent(site);
                     
@@ -1281,14 +1159,13 @@
                     })
                     .setLngLat(coordinates)
                     .setPopup(new mapboxgl.Popup().setHTML(popupContent));
-                    
-                    // Store row data with marker for filtering
+
                     marker._rowData = site;
                     
                     preloadedMarkers[state].push(marker);
                     markersCreated++;
                 } else {
-                    // Multiple sites - create cluster marker
+
                     const popupContent = createClusterPopupContent(sites, coordinates);
                     
                     const marker = new mapboxgl.Marker({
@@ -1297,8 +1174,7 @@
                     })
                     .setLngLat(coordinates)
                     .setPopup(new mapboxgl.Popup({ maxWidth: '400px' }).setHTML(popupContent));
-                    
-                    // Add count label
+
                     const el = document.createElement('div');
                     el.className = 'marker-cluster';
                     el.style.cssText = `
@@ -1323,8 +1199,7 @@
                     const clusterMarker = new mapboxgl.Marker(el)
                         .setLngLat(coordinates)
                         .setPopup(new mapboxgl.Popup({ maxWidth: '400px' }).setHTML(popupContent));
-                    
-                    // Store row data with markers for filtering
+
                     marker._rowData = sites;
                     clusterMarker._rowData = sites;
                     
@@ -1332,18 +1207,14 @@
                     preloadedMarkers[state].push(clusterMarker);
                     markersCreated++;
                 }
-                
-                // Update progress every 50 markers
+
                 if ((index + 1) % 50 === 0 || (index + 1) === totalLocations) {
                     updateProgressBar(totalRecords, totalRecords, `Creating markers... (${markersCreated} created)`);
                 }
             });
             
-            // Final update
             updateProgressBar(totalRecords, totalRecords, 'Complete!');
-            console.log(`Pre-loaded markers by state:`, Object.keys(preloadedMarkers).map(state => `${state}: ${preloadedMarkers[state].length}`).join(', '));
-            
-            // Hide loading indicator after showing "Complete!"
+
             setTimeout(() => {
                 const loadingIndicator = document.getElementById('loadingIndicator');
                 if (loadingIndicator) {
@@ -1351,74 +1222,68 @@
                 }
             }, 1000);
         }
-        
-        // Function to update state boundaries visualization
+
         function updateStateBoundaries() {
             if (!map.getSource('states')) {
-                return; // States source not loaded yet
+                return; 
             }
-            
-            // Map state abbreviations to full names for filtering (using allStates array)
+
             const stateNameMap = {};
             allStates.forEach(state => {
                 stateNameMap[state.abbr] = state.name;
             });
             
             const selectedStateNames = Array.from(selectedStates).map(abbr => stateNameMap[abbr]).filter(Boolean);
-            
-            // Update state fill layer to show all states with conditional coloring
+
             if (map.getLayer('state-fill')) {
-                // Remove filter so all states are shown
+
                 map.setFilter('state-fill', null);
-                // Update paint properties to show selected vs unselected
+
                 map.setPaintProperty('state-fill', 'fill-color', [
                     'case',
                     ['in', ['get', 'name'], ['literal', selectedStateNames]],
-                    '#4CAF50', // Green for selected
-                    '#E0E0E0'  // Light gray for unselected
+                    '#4CAF50', 
+                    '#E0E0E0'  
                 ]);
                 map.setPaintProperty('state-fill', 'fill-opacity', [
                     'case',
                     ['in', ['get', 'name'], ['literal', selectedStateNames]],
-                    0.15, // Selected
-                    0.05  // Unselected (very light)
+                    0.15, 
+                    0.05  
                 ]);
             }
-            
-            // Update state boundaries to highlight selected states
+
             if (map.getLayer('state-boundaries')) {
                 map.setPaintProperty('state-boundaries', 'line-color', [
                     'case',
                     ['in', ['get', 'name'], ['literal', selectedStateNames]],
-                    '#4CAF50',  // Green for selected
-                    '#666'      // Darker gray for unselected (more visible)
+                    '#4CAF50',  
+                    '#666'      
                 ]);
                 map.setPaintProperty('state-boundaries', 'line-width', [
                     'case',
                     ['in', ['get', 'name'], ['literal', selectedStateNames]],
-                    3,  // Thicker for selected
-                    2   // Bold for unselected (more visible)
+                    3,  
+                    2   
                 ]);
                 map.setPaintProperty('state-boundaries', 'line-opacity', [
                     'case',
                     ['in', ['get', 'name'], ['literal', selectedStateNames]],
-                    1.0,  // Fully opaque for selected
-                    0.9   // More visible for unselected
+                    1.0,  
+                    0.9   
                 ]);
             }
-            
-            // Update hover layer color if a state is currently being hovered
+
             if (map.getLayer('state-hover') && hoveredStateName) {
                 map.setPaintProperty('state-hover', 'fill-color', [
                     'case',
                     ['in', ['get', 'name'], ['literal', selectedStateNames]],
-                    '#FF9800', // Orange for selected
-                    '#2196F3'  // Blue for unselected
+                    '#FF9800', 
+                    '#2196F3'  
                 ]);
             }
         }
-        
-        // Function to update map display based on selected states
+
         function updateMapDisplay() {
             clearMarkers();
             currentMarkers = [];
@@ -1427,59 +1292,55 @@
             console.log('Selected states:', Array.from(selectedStates));
             console.log('Preloaded markers states:', Object.keys(preloadedMarkers));
             console.log('Preloaded markers counts:', Object.keys(preloadedMarkers).map(state => `${state}: ${preloadedMarkers[state].length}`));
-            
-            // Show markers for selected states
+
             selectedStates.forEach(stateAbbr => {
                 if (preloadedMarkers[stateAbbr]) {
-                    console.log(`Adding markers for ${stateAbbr}: ${preloadedMarkers[stateAbbr].length} markers`);
                     preloadedMarkers[stateAbbr].forEach(marker => {
-                        // Check Christian filter if enabled
+
                         if (filterChristianOnly) {
                             const rowData = marker._rowData;
                             if (Array.isArray(rowData)) {
-                                // Cluster marker - check if any site in cluster matches
+
                                 const hasChristianSite = rowData.some(site => isChristianFaithBased(site));
                                 if (!hasChristianSite) {
-                                    return; // Skip this marker
+                                    return; 
                                 }
                             } else {
-                                // Single marker - check if site matches
+
                                 if (!isChristianFaithBased(rowData)) {
-                                    return; // Skip this marker
+                                    return; 
                                 }
                             }
                         }
-                        
-                        // Exclude correctional facilities if filter is enabled
+
                         if (filterOutCorrectional) {
                             const rowData = marker._rowData;
                             if (Array.isArray(rowData)) {
-                                // Cluster marker - check if any site in cluster is correctional
+
                                 const hasCorrectionalSite = rowData.some(site => isCorrectionalFacility(site));
                                 if (hasCorrectionalSite) {
-                                    return; // Skip this marker
+                                    return; 
                                 }
                             } else {
-                                // Single marker - check if site is correctional
+
                                 if (isCorrectionalFacility(rowData)) {
-                                    return; // Skip this marker
+                                    return; 
                                 }
                             }
                         }
-                        
-                        // Exclude Indian reservations if filter is enabled
+
                         if (filterOutIndianReservations) {
                             const rowData = marker._rowData;
                             if (Array.isArray(rowData)) {
-                                // Cluster marker - check if any site in cluster is Indian reservation
+
                                 const hasIndianReservationSite = rowData.some(site => isIndianReservation(site));
                                 if (hasIndianReservationSite) {
-                                    return; // Skip this marker
+                                    return; 
                                 }
                             } else {
-                                // Single marker - check if site is Indian reservation
+
                                 if (isIndianReservation(rowData)) {
-                                    return; // Skip this marker
+                                    return; 
                                 }
                             }
                         }
@@ -1487,138 +1348,19 @@
                         marker.addTo(map);
                         currentMarkers.push(marker);
                     });
-                } else {
-                    console.log(`No markers found for state: ${stateAbbr}`);
                 }
             });
-            
-            // Update state boundaries visualization
+
             updateStateBoundaries();
             
             let filterInfo = [];
             if (filterChristianOnly) filterInfo.push('Christian faith-based only');
             if (filterOutCorrectional) filterInfo.push('Excluding correctional facilities');
             if (filterOutIndianReservations) filterInfo.push('Excluding Indian reservations');
-            const filterText = filterInfo.length > 0 ? ` (${filterInfo.join(', ')})` : '';
-            console.log(`Displaying ${currentMarkers.length} markers for ${selectedStates.size} selected states${filterText}`);
-            
-            if (currentMarkers.length === 0 && Object.keys(preloadedMarkers).length > 0) {
-                console.warn('No markers displayed but preloadedMarkers has data. Check state abbreviation matching.');
-                console.log('Available states in preloadedMarkers:', Object.keys(preloadedMarkers));
-                console.log('Selected states:', Array.from(selectedStates));
-            }
-            
-            // Note: Map bounds are not automatically adjusted to preserve user's current view
         }
         
-        // Function to add markers to map with clustering (legacy - for non-preloaded mode)
-        async function addMarkersToMap(data) {
-            clearMarkers();
-            let markersAdded = 0;
-            const locationGroups = {};
-            
-            // Group sites by location
-            for (const row of data) {
-                let coordinates = null;
-                
-                if (useHPSADataset) {
-                    // Use geocoding for HPSA dataset
-                    coordinates = await geocodeLocation(row);
-                    if (!coordinates) {
-                        console.log(`Could not geocode location for: ${row['HPSA Name'] || 'Unknown'}`);
-                        continue;
-                    }
-                } else {
-                    // Use county coordinates for Data Explorer dataset
-                    coordinates = getCountyCoordinates(row.County, row.State);
-                    if (!coordinates) {
-                        console.log(`No coordinates found for "${row.County}", "${row.State}"`);
-                        continue;
-                    }
-                }
-                
-                if (coordinates && coordinates.length === 2 && coordinates[0] && coordinates[1]) {
-                    const key = `${coordinates[0]},${coordinates[1]}`;
-                    if (!locationGroups[key]) {
-                        locationGroups[key] = {
-                            coordinates: coordinates,
-                            sites: []
-                        };
-                    }
-                    locationGroups[key].sites.push(row);
-                }
-            }
-            
-            // Create markers for each location group
-            Object.values(locationGroups).forEach(group => {
-                const { coordinates, sites } = group;
-                
-                if (sites.length === 1) {
-                    // Single site - create normal marker
-                    const site = sites[0];
-                    const popupContent = createPopupContent(site);
-                    
-                    const marker = new mapboxgl.Marker({
-                        color: '#ff6b6b'
-                    })
-                    .setLngLat(coordinates)
-                    .setPopup(new mapboxgl.Popup().setHTML(popupContent))
-                    .addTo(map);
-                    
-                    currentMarkers.push(marker);
-                    markersAdded++;
-                } else {
-                    // Multiple sites - create cluster marker
-                    const popupContent = createClusterPopupContent(sites, coordinates);
-                    
-                    const marker = new mapboxgl.Marker({
-                        color: '#ff4444',
-                        scale: 1.2
-                    })
-                    .setLngLat(coordinates)
-                    .setPopup(new mapboxgl.Popup({ maxWidth: '400px' }).setHTML(popupContent))
-                    .addTo(map);
-                    
-                    // Add count label
-                    const el = document.createElement('div');
-                    el.className = 'marker-cluster';
-                    el.style.cssText = `
-                        background-color: #ff4444;
-                        color: white;
-                        border-radius: 50%;
-                        width: 30px;
-                        height: 30px;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        font-weight: bold;
-                        font-size: 12px;
-                        border: 2px solid white;
-                        box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-                        position: absolute;
-                        top: -15px;
-                        right: -15px;
-                    `;
-                    el.textContent = sites.length;
-                    
-                    const clusterMarker = new mapboxgl.Marker(el)
-                        .setLngLat(coordinates)
-                        .setPopup(new mapboxgl.Popup({ maxWidth: '400px' }).setHTML(popupContent))
-                        .addTo(map);
-                    
-                    currentMarkers.push(marker);
-                    currentMarkers.push(clusterMarker);
-                    markersAdded++;
-                }
-            });
-            
-            console.log(`Added ${markersAdded} markers to the map (${Object.keys(locationGroups).length} unique locations)`);
-        }
-        
-        // Function to create popup content for single site
         function createPopupContent(site) {
             if (useHPSADataset) {
-                // HPSA Dashboard dataset popup
                 return `
                     <div class="popup-title">${site['HPSA Name'] || 'N/A'}</div>
                     <div class="popup-info"><span class="popup-label">HPSA ID:</span> ${site['HPSA ID'] || 'N/A'}</div>
@@ -1638,7 +1380,6 @@
                     <div class="popup-info"><span class="popup-label">HHS Region:</span> ${site['HHS Region'] || 'N/A'}</div>
                 `;
             } else {
-                // Data Explorer dataset popup
                 return `
                     <div class="popup-title">${site['Site Name']}</div>
                     <div class="popup-info">
@@ -1663,7 +1404,6 @@
             }
         }
         
-        // Function to create popup content for clustered sites
         function createClusterPopupContent(sites, coordinates) {
             const siteList = sites.map(site => {
                 if (useHPSADataset) {
@@ -1718,19 +1458,17 @@
             `;
         }
 
-        // Function to pre-load all data
         async function preloadData() {
             const fileName = useHPSADataset ? 'HPSA_DASHBOARD_DATASET.csv' : 'Data_Explorer_Dataset.csv';
             const loadingIndicator = document.getElementById('loadingIndicator');
             const progressBar = document.getElementById('progressBar');
             
             try {
-                // Reset progress bar
+
                 progressBar.style.width = '0%';
                 progressBar.textContent = '';
                 loadingIndicator.classList.add('active');
-                
-                // Load geocoding cache first (only for HPSA dataset)
+
                 if (useHPSADataset) {
                     updateProgressBar(0, 0, 'Loading geocoding cache...');
                     await loadGeocodingCache();
@@ -1743,20 +1481,15 @@
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 const csvText = await response.text();
-                
-                console.log(`Loading ${fileName}, length:`, csvText.length);
                 updateProgressBar(0, 0, 'Parsing CSV...');
-                
                 csvData = parseCSV(csvText);
-                console.log(`Loaded ${csvData.length} total records`);
-                
-                // Extract and display last updated date (for HPSA dataset)
+
                 if (useHPSADataset && csvData.length > 0) {
                     let latestDate = null;
                     csvData.forEach(row => {
                         const updateDate = row['Last Update Date'];
                         if (updateDate) {
-                            // Parse date (format: MM/DD/YYYY)
+
                             const dateParts = updateDate.split('/');
                             if (dateParts.length === 3) {
                                 const date = new Date(parseInt(dateParts[2]), parseInt(dateParts[0]) - 1, parseInt(dateParts[1]));
@@ -1778,93 +1511,53 @@
                     }
                 }
                 
-                // Filter for pre-loading (all states, score 21-25)
                 const filteredData = filterDataForPreload(csvData);
-                console.log(`Filtered to ${filteredData.length} records for pre-loading (all states, score 21-25)`);
-                
-                // Store preloaded data for later filtering
+
                 preloadedData = filteredData;
-                
-                // Pre-load all markers
+
                 await preloadMarkers(filteredData);
-                
-                // Save geocoding cache if we have new results (only for HPSA dataset)
+
                 if (useHPSADataset && newGeocodingResults.length > 0) {
                     updateProgressBar(filteredData.length, filteredData.length, 'Saving geocoding cache...');
                     await saveGeocodingCache();
                 }
                 
-                // Update display with selected states
-                console.log(`Pre-loaded markers for states:`, Object.keys(preloadedMarkers));
-                console.log(`Selected states:`, Array.from(selectedStates));
                 updateMapDisplay();
                 
-                // Loading indicator is already hidden by preloadMarkers when it shows "Complete!"
-                
-                // Track successful data load
                 trackEvent('data_load_complete', {
                     dataset: useHPSADataset ? 'HPSA' : 'Data Explorer',
                     totalRecords: csvData.length,
                     filteredRecords: filteredData.length,
                     markersCreated: Object.keys(preloadedMarkers).reduce((sum, state) => sum + preloadedMarkers[state].length, 0)
                 });
-                
-                console.log('Pre-loading complete!');
             } catch (error) {
                 console.error('Error loading CSV:', error);
                 alert(`Error loading data: ${error.message}`);
                 loadingIndicator.classList.remove('active');
             }
         }
-        
-        // Function to filter preloaded markers by score and update display
+
         function filterByScore() {
             if (!preloadedData || !useHPSADataset) {
                 updateMapDisplay();
                 return;
             }
-            
-            // Re-filter preloaded data by score
+
             const filteredData = filterData(preloadedData);
-            
-            // Clear existing markers
+
             clearMarkers();
             preloadedMarkers = {};
-            
-            // Re-create markers with new score filter
+
             preloadMarkers(filteredData).then(() => {
                 updateMapDisplay();
             });
         }
-        
-        // Event handlers for controls
-        // Dataset toggle commented out - always using HPSA Dashboard
-        /*
-        document.getElementById('datasetToggle').addEventListener('click', () => {
-            useHPSADataset = !useHPSADataset;
-            const toggle = document.getElementById('datasetToggle');
-            if (useHPSADataset) {
-                toggle.classList.add('active');
-                document.getElementById('hpsaScoreControl').style.display = 'block';
-            } else {
-                toggle.classList.remove('active');
-                document.getElementById('hpsaScoreControl').style.display = 'none';
-            }
-            // Track dataset toggle
-            trackEvent('dataset_toggle', { dataset: useHPSADataset ? 'HPSA' : 'Data Explorer' });
-            // Clear preloaded data when switching datasets
-            preloadedData = null;
-            preloadedMarkers = {};
-            clearMarkers();
-        });
-        */
-        
-        // Min slider event handler
+
         const minSlider = document.getElementById('hpsaScoreMinSlider');
         if (minSlider) {
             minSlider.addEventListener('input', (e) => {
             const newMin = parseInt(e.target.value);
-            // Ensure min doesn't exceed max
+
             if (newMin > hpsaScoreMax) {
                 hpsaScoreMin = hpsaScoreMax;
                 document.getElementById('hpsaScoreMinSlider').value = hpsaScoreMax;
@@ -1873,9 +1566,9 @@
             }
             document.getElementById('scoreMinValue').textContent = hpsaScoreMin;
             document.getElementById('minLabel').textContent = hpsaScoreMin;
-            // Track score filter change
+
             trackEvent('score_filter_change', { min: hpsaScoreMin, max: hpsaScoreMax });
-            // Update display if data is preloaded
+
             if (preloadedData) {
                 filterByScore();
             }
@@ -1883,13 +1576,12 @@
         } else {
             console.error('hpsaScoreMinSlider not found');
         }
-        
-        // Max slider event handler
+
         const maxSlider = document.getElementById('hpsaScoreMaxSlider');
         if (maxSlider) {
             maxSlider.addEventListener('input', (e) => {
             const newMax = parseInt(e.target.value);
-            // Ensure max doesn't go below min
+
             if (newMax < hpsaScoreMin) {
                 hpsaScoreMax = hpsaScoreMin;
                 document.getElementById('hpsaScoreMaxSlider').value = hpsaScoreMin;
@@ -1898,9 +1590,9 @@
             }
             document.getElementById('scoreMaxValue').textContent = hpsaScoreMax;
             document.getElementById('maxLabel').textContent = hpsaScoreMax;
-            // Track score filter change
+
             trackEvent('score_filter_change', { min: hpsaScoreMin, max: hpsaScoreMax });
-            // Update display if data is preloaded
+
             if (preloadedData) {
                 filterByScore();
             }
@@ -1908,8 +1600,7 @@
         } else {
             console.error('hpsaScoreMaxSlider not found');
         }
-        
-        // Data loads automatically on page load (preloadData() called at bottom of script)
+
         
         const selectAllBtn = document.getElementById('selectAllStates');
         if (selectAllBtn) {
@@ -1934,8 +1625,7 @@
         } else {
             console.error('deselectAllStates button not found');
         }
-        
-        // Christian filter toggle
+
         const christianToggle = document.getElementById('christianFilterToggle');
         if (christianToggle) {
             christianToggle.addEventListener('click', () => {
@@ -1946,9 +1636,9 @@
             } else {
                 toggle.classList.remove('active');
             }
-            // Track filter change
+
             trackEvent('filter_change', { filter: 'christian', enabled: filterChristianOnly });
-            // Update display if data is preloaded
+
             if (preloadedData) {
                 updateMapDisplay();
             }
@@ -1956,8 +1646,7 @@
         } else {
             console.error('christianFilterToggle not found');
         }
-        
-        // Correctional filter toggle
+
         const correctionalToggle = document.getElementById('correctionalFilterToggle');
         if (correctionalToggle) {
             correctionalToggle.addEventListener('click', () => {
@@ -1968,9 +1657,9 @@
             } else {
                 toggle.classList.remove('active');
             }
-            // Track filter change
+
             trackEvent('filter_change', { filter: 'correctional', enabled: filterOutCorrectional });
-            // Update display if data is preloaded
+
             if (preloadedData) {
                 updateMapDisplay();
             }
@@ -1978,8 +1667,7 @@
         } else {
             console.error('correctionalFilterToggle not found');
         }
-        
-        // Indian reservation filter toggle
+
         const indianReservationToggle = document.getElementById('indianReservationFilterToggle');
         if (indianReservationToggle) {
             indianReservationToggle.addEventListener('click', () => {
@@ -1990,9 +1678,9 @@
             } else {
                 toggle.classList.remove('active');
             }
-            // Track filter change
+
             trackEvent('filter_change', { filter: 'indian_reservation', enabled: filterOutIndianReservations });
-            // Update display if data is preloaded
+
             if (preloadedData) {
                 updateMapDisplay();
             }
@@ -2000,14 +1688,11 @@
         } else {
             console.error('indianReservationFilterToggle not found');
         }
-        
-        // Add navigation controls
+
         map.addControl(new mapboxgl.NavigationControl());
         
-        // Ensure HPSA Score Control is visible (always using HPSA Dashboard)
         document.getElementById('hpsaScoreControl').style.display = 'block';
-        
-        // Controls toggle button
+
         const controlsToggle = document.getElementById('controlsToggle');
         const controls = document.getElementById('controls');
         if (controlsToggle && controls) {
@@ -2023,21 +1708,15 @@
             });
         }
         
-        // Initialize state checkboxes immediately (script is at end of body, so DOM is ready)
-        // Use a small delay to ensure all elements are fully rendered
         setTimeout(() => {
             if (document.getElementById('stateSelection')) {
                 initializeStateCheckboxes();
-            } else {
-                console.error('State selection container not found on page load');
             }
         }, 0);
         
-        // Track page load
         trackEvent('page_view', { 
             dataset: useHPSADataset ? 'HPSA' : 'Data Explorer',
             initialStates: Array.from(selectedStates)
         });
         
-        // Load initial data
         preloadData();
